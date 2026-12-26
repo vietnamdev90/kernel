@@ -100,21 +100,20 @@ _ARM_GKI_MODULES_LIST = [
     "sound/soc/generic/snd-soc-simple-card-utils.ko",
 ]
 
+# The arm64 GKI config disables Renesas xHCI and builds NetFS into vmlinux.
+_ARM64_EXCLUDED_COMMON_MODULES = [
+    "drivers/usb/host/xhci-pci-renesas.ko",
+    "fs/netfs/netfs.ko",
+]
+
 _ARM64_GKI_MODULES_LIST = [
     # keep sorted
-    "arch/arm64/crypto/aes-neon-blk.ko",
     "arch/arm64/geniezone/gzvm.ko",
     "drivers/android/binder/rust_binder.ko",
     "drivers/char/hw_random/cctrng.ko",
     "drivers/misc/open-dice.ko",
     "drivers/ptp/ptp_kvm.ko",
-    "drivers/virt/halla/exynos-hvm.ko",
-    "fs/efivarfs/efivarfs.ko",
-    "fs/pstore/pstore_blk.ko",
-    "fs/pstore/pstore_zone.ko",
-    "sound/pci/hda/snd-hda-codec-hdmi.ko",
-    "sound/soc/generic/snd-soc-audio-graph-card.ko",
-    "sound/soc/generic/snd-soc-simple-card-utils.ko",
+    "net/tls/tls.ko",
 ]
 
 _X86_GKI_MODULES_LIST = [
@@ -142,6 +141,7 @@ def get_gki_modules_list(arch = None):
     if arch == "arm":
         gki_modules_list += _ARM_GKI_MODULES_LIST
     elif arch == "arm64":
+        gki_modules_list = [module for module in gki_modules_list if module not in _ARM64_EXCLUDED_COMMON_MODULES]
         gki_modules_list += _ARM64_GKI_MODULES_LIST
     elif arch == "i386":
         gki_modules_list += _X86_GKI_MODULES_LIST
