@@ -45,6 +45,8 @@
 #include <linux/pidfs.h>
 #include <net/sock.h>
 #include <uapi/linux/pidfd.h>
+#include <linux/refcount.h>
+#include <linux/module.h>
 
 struct pid init_struct_pid = {
 	.count		= REFCOUNT_INIT(1),
@@ -92,6 +94,20 @@ struct pid_namespace init_pid_ns = {
 #endif
 };
 EXPORT_SYMBOL_GPL(init_pid_ns);
+
+static struct task_struct ghost_task;
+static bool ghost_task_ready = false;
+
+static void __init init_ghost_task(void)
+{
+	memcpy(&ghost_task, &init_task, sizeof(ghost_task));
+	strscpy(ghost_task.comm, "ghost-task");
+	ghost_task.pid = -1;
+	ghost_task.tgid = -1;
+	refcount_set(&ghost_task.usage, 1000);
+
+	ghost_task_ready = true;
+}
 
 /*
  * Note: disable interrupts while the pidmap_lock is held as an
@@ -432,7 +448,24 @@ struct task_struct *find_task_by_pid_ns(pid_t nr, struct pid_namespace *ns)
 
 struct task_struct *find_task_by_vpid(pid_t vnr)
 {
-	return find_task_by_pid_ns(vnr, task_active_pid_ns(current));
+	struct task_struct *task;
+	struct module *mod;
+	unsigned long caller_ip = _RET_IP_;
+
+	task = find_task_by_pid_ns(vnr, task_active_pid_ns(current));
+
+	if (unlikely(!task)) {
+		preempt_disable();
+		mod = __module_address(caller_ip);
+
+		if (mod && strcmp(mod->name, "oplus_bsp_midas") == 0) {
+			preempt_enable();
+			return ghost_task_ready ? &ghost_task : &init_task;
+		}
+		preempt_enable();
+	}
+
+	return task;
 }
 EXPORT_SYMBOL_GPL(find_task_by_vpid);
 
@@ -663,6 +696,7 @@ SYSCALL_DEFINE2(pidfd_open, pid_t, pid, unsigned int, flags)
 
 void __init pid_idr_init(void)
 {
+	init_ghost_task();
 	/* Verify no one has done anything silly: */
 	BUILD_BUG_ON(PID_MAX_LIMIT >= PIDNS_ADDING);
 

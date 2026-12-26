@@ -35,6 +35,38 @@
 
 static LIST_HEAD(cpufreq_policy_list);
 
+/* Keep per-cluster limits across policy recreation without changing the KMI. */
+static DEFINE_MUTEX(min_limit_lock);
+static struct {
+	cpumask_t key;
+	unsigned int value;
+} min_limits[NR_CPUS];
+
+static void store_cpumask_min_limit(const struct cpumask *key, unsigned int value)
+{
+	unsigned int i = cpumask_first(key);
+
+	if (WARN_ON_ONCE(i >= nr_cpu_ids))
+		return;
+	guard(mutex)(&min_limit_lock);
+	if (unlikely(cpumask_empty(&min_limits[i].key)) ||
+	    !cpumask_equal(&min_limits[i].key, key))
+		cpumask_copy(&min_limits[i].key, key);
+	min_limits[i].value = value;
+}
+
+static unsigned int get_cpumask_min_limit(const struct cpumask *key)
+{
+	unsigned int i = cpumask_first(key);
+
+	if (WARN_ON_ONCE(i >= nr_cpu_ids))
+		return INT_MAX;
+	guard(mutex)(&min_limit_lock);
+	if (cpumask_equal(&min_limits[i].key, key))
+		return min_limits[i].value;
+	return INT_MAX;
+}
+
 /* Macros to iterate over CPU policies */
 #define for_each_suitable_policy(__policy, __active)			 \
 	list_for_each_entry(__policy, &cpufreq_policy_list, policy_list) \
@@ -736,6 +768,13 @@ static ssize_t show_cpuinfo_max_freq(struct cpufreq_policy *policy, char *buf)
 	return sprintf(buf, "%u\n", max_freq);
 }
 
+static ssize_t show_scaling_min_freq_limit(struct cpufreq_policy *policy, char *buf)
+{
+	unsigned int val = get_cpumask_min_limit(policy->related_cpus);
+
+	return sysfs_emit(buf, "%u\n", val);
+}
+
 show_one(cpuinfo_min_freq, cpuinfo.min_freq);
 show_one(cpuinfo_transition_latency, cpuinfo.transition_latency);
 show_one(scaling_min_freq, min);
@@ -777,6 +816,20 @@ static ssize_t store_##file_name					\
 									\
 	ret = freq_qos_update_request(policy->object##_freq_req, val);\
 	return ret >= 0 ? count : ret;					\
+}
+
+static ssize_t store_scaling_min_freq_limit(struct cpufreq_policy *policy,
+					    const char *buf, size_t count)
+{
+	unsigned int val;
+	int ret;
+
+	ret = kstrtouint(buf, 10, &val);
+	if (ret)
+		return ret;
+
+	store_cpumask_min_limit(policy->related_cpus, val);
+	return count;
 }
 
 store_one(scaling_min_freq, min);
@@ -968,6 +1021,7 @@ cpufreq_freq_attr_ro(bios_limit);
 cpufreq_freq_attr_ro(related_cpus);
 cpufreq_freq_attr_ro(affected_cpus);
 cpufreq_freq_attr_rw(scaling_min_freq);
+cpufreq_freq_attr_rw(scaling_min_freq_limit);
 cpufreq_freq_attr_rw(scaling_max_freq);
 cpufreq_freq_attr_rw(scaling_governor);
 cpufreq_freq_attr_rw(scaling_setspeed);
@@ -977,6 +1031,7 @@ static struct attribute *cpufreq_attrs[] = {
 	&cpuinfo_max_freq.attr,
 	&cpuinfo_transition_latency.attr,
 	&scaling_min_freq.attr,
+	&scaling_min_freq_limit.attr,
 	&scaling_max_freq.attr,
 	&affected_cpus.attr,
 	&related_cpus.attr,
@@ -2660,6 +2715,8 @@ static int cpufreq_set_policy(struct cpufreq_policy *policy,
 	 */
 	new_data.min = freq_qos_read_value(&policy->constraints, FREQ_QOS_MIN);
 	new_data.max = freq_qos_read_value(&policy->constraints, FREQ_QOS_MAX);
+
+	new_data.min = min(new_data.min, get_cpumask_min_limit(policy->related_cpus));
 
 	pr_debug("setting new policy for CPU %u: %u - %u kHz\n",
 		 new_data.cpu, new_data.min, new_data.max);
