@@ -231,9 +231,38 @@ struct tcp_bbr_info {
 	__u32	bbr_cwnd_gain;		/* cwnd gain shifted left 8 bits */
 };
 
+/* BBRv3 keeps the original INET_DIAG_BBRINFO prefix on the wire. */
+struct tcp_bbr3_info {
+	struct tcp_bbr_info base;
+	__u32	bbr_bw_hi_lsb;
+	__u32	bbr_bw_hi_msb;
+	__u32	bbr_bw_lo_lsb;
+	__u32	bbr_bw_lo_msb;
+	__u8	bbr_mode;
+	__u8	bbr_phase;
+	__u8	unused1;
+	__u8	bbr_version;
+	__u32	bbr_inflight_lo;
+	__u32	bbr_inflight_hi;
+	__u32	bbr_extra_acked;
+};
+
+/* TCP BBR congestion control bbr_phase as reported in netlink/ss stats. */
+enum tcp_bbr_phase {
+	BBR_PHASE_INVALID			= 0,
+	BBR_PHASE_STARTUP			= 1,
+	BBR_PHASE_DRAIN				= 2,
+	BBR_PHASE_PROBE_RTT			= 3,
+	BBR_PHASE_PROBE_BW_UP		= 4,
+	BBR_PHASE_PROBE_BW_DOWN		= 5,
+	BBR_PHASE_PROBE_BW_CRUISE	= 6,
+	BBR_PHASE_PROBE_BW_REFILL	= 7,
+};
+
 union tcp_cc_info {
 	struct tcpvegas_info	vegas;
 	struct tcp_dctcp_info	dctcp;
 	struct tcp_bbr_info	bbr;
+	struct tcp_bbr3_info	bbr3;
 };
 #endif /* _UAPI_INET_DIAG_H_ */
