@@ -385,6 +385,10 @@ struct tcp_sock {
 		syn_data_acked:1;/* data in SYN is acked by SYN-ACK */
 
 	u8	keepalive_probes; /* num of allowed keep alive probes	*/
+	ANDROID_KABI_IGNORE(0, struct {
+		u8 fast_ack_mode:2;
+		u8 tlp_orig_data_app_limited:1;
+	});
 	u32	tcp_tx_delay;	/* delay (in usec) added to TX packets */
 
 /* RTT measurement */
@@ -503,7 +507,12 @@ struct tcp_sock {
 	struct request_sock __rcu *fastopen_rsk;
 	struct saved_syn *saved_syn;
 
+#ifdef CONFIG_TCP_CONG_BBR3
+	/* BBRv3 state exceeds ICSK_CA_PRIV_SIZE. Keep the socket layout. */
+	ANDROID_KABI_USE(1, struct bbr3 __rcu *bbr3);
+#else
 	ANDROID_KABI_RESERVE(1);
+#endif
 	ANDROID_OEM_DATA(1);
 };
 

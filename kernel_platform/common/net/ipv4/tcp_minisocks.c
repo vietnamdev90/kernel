@@ -462,6 +462,8 @@ void tcp_ca_openreq_child(struct sock *sk, const struct dst_entry *dst)
 	u32 ca_key = dst_metric(dst, RTAX_CC_ALGO);
 	bool ca_got_dst = false;
 
+	tcp_set_ecn_low_from_dst(sk, dst);
+
 	if (ca_key != TCP_CA_UNSPEC) {
 		const struct tcp_congestion_ops *ca;
 
@@ -523,6 +525,9 @@ struct sock *tcp_create_openreq_child(const struct sock *sk,
 
 	newicsk = inet_csk(newsk);
 	newtp = tcp_sk(newsk);
+#ifdef CONFIG_TCP_CONG_BBR3
+	RCU_INIT_POINTER(newtp->bbr3, NULL);
+#endif
 	oldtp = tcp_sk(sk);
 
 	smc_check_reset_syn_req(oldtp, req, newtp);
