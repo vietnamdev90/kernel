@@ -66,7 +66,11 @@ jobs:
             cp "$out/$file" dist/
           done
           kernel_platform/common/scripts/extract-ikconfig dist/Image > dist/kernel.config
-          for option in CHECKPOINT_RESTORE FHANDLE UNIX_DIAG PACKET_DIAG NETLINK_DIAG \
+          mapfile -t tcp_options < <(
+            awk '/^(menu)?config TCP_CONG_/ { print $2 }' kernel_platform/common/net/ipv4/Kconfig | sort -u
+          )
+          for option in "${tcp_options[@]}" DEFAULT_BBR3 HZ_500 \
+                        CHECKPOINT_RESTORE FHANDLE UNIX_DIAG PACKET_DIAG NETLINK_DIAG \
                         NETFILTER_XT_TARGET_CHECKSUM NF_NAT IP_NF_NAT IP6_NF_NAT \
                         NTFS3_FS CIFS SMB_SERVER NFS_FS NFSD NETFS_SUPPORT CGROUP_BPF; do
             grep -qx "CONFIG_${option}=y" dist/kernel.config || {
@@ -74,6 +78,8 @@ jobs:
               exit 1
             }
           done
+          grep -Fxq 'CONFIG_DEFAULT_TCP_CONG="bbr3"' dist/kernel.config
+          grep -Fxq 'CONFIG_HZ=500' dist/kernel.config
           if [[ "$STOCK_LAYOUT" == true ]]; then
             grep -qx '# CONFIG_CGROUP_DEVICE is not set' dist/kernel.config
           else

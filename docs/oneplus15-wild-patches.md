@@ -40,7 +40,7 @@ same function and are combined in the port.
   device-number allocator is available. Both filesystems already exist here,
   so the action leaves their numbers unchanged. Limit the missing-task
   fallback to direct calls from `oplus_bsp_midas`.
-- Keep BBR available with the existing TCP default. Enable PIE, FQ-PIE,
+- Keep BBR alongside the local BBRv3 default. Enable PIE, FQ-PIE,
   IP sets (maximum 65534), xt_set, recent, TTL, IPv6 hop limit, IPv6 NAT,
   masquerading and MACVLAN alongside existing FQ, FQ-CoDel and CAKE.
 - Apply `oneplus/0001-misc-oplus-sdp-900ma` with independent property storage
@@ -70,8 +70,32 @@ in place without installing an empty replacement hook or embedding any blobs.
 
 Excluded by request are KernelSU and its hooks, SUSFS, Baseband Guard and
 fake_config. The kernel reports its actual configuration through
-`/proc/config.gz`. Profile conditions also skip HMBird, PLC bypass charging,
-BBRv3, forced TCP_NODELAY, older ptrace fixes and MediaTek-specific patches.
+`/proc/config.gz`. Profile conditions skip HMBird, PLC bypass charging,
+forced TCP_NODELAY, older ptrace fixes and MediaTek-specific patches.
+
+## Local TCP and timer settings
+
+The upstream OP15 profile disables BBRv3. This tree also ports the
+[Android 16 BBRv3 backport][bbr3] from WildKernels, with the default selection
+corrected to use `DEFAULT_BBR3`. The port keeps the existing BBR diagnostic
+format and uses a reserved socket pointer for per-connection state. If that
+allocation fails the connection falls back to Reno.
+
+[bbr3]: https://github.com/WildKernels/kernel_patches/blob/9200df190a872d735d2c8ea41c691926bb094539/common/bbrv3/0001-net-tcp-backport-BBRv3-to-android16-6.12.patch
+
+The ARM64 GKI builds all congestion controls from `net/ipv4/Kconfig` into
+the image. Both cgroup variants use `bbr3` for new TCP connections by default
+and a 500 Hz kernel tick (2 ms). Android can change the TCP default at runtime.
+Check the active default and the available algorithms on the device with
+
+```sh
+cat /proc/sys/net/ipv4/tcp_congestion_control
+cat /proc/sys/net/ipv4/tcp_available_congestion_control
+zcat /proc/config.gz | grep '^CONFIG_HZ='
+```
+
+Tickless idle remains enabled. The higher tick frequency can increase CPU
+overhead. Vendor drivers that assume 250 Hz need validation on the device.
 
 ## Validation and device risks
 
