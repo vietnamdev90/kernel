@@ -6134,7 +6134,6 @@ static void update_last_data(struct trace_array *tr)
 		tscratch->nr_entries = 0;
 
 		guard(mutex)(&scratch_mutex);
-		module_for_each_mod(save_mod, tr);
 	}
 
 	/*
@@ -9671,8 +9670,6 @@ static void setup_trace_scratch(struct trace_array *tr,
 		module_delta = NULL;
 	trace_array_set_module_delta(tr, module_delta);
 
-	/* Scan modules to make text delta for modules. */
-	module_for_each_mod(make_mod_delta, tr);
 
 	/* Set trace_clock as the same of the previous boot. */
 	if (tscratch->clock_id != tr->clock_id) {
