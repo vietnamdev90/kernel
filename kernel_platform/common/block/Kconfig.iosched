@@ -18,9 +18,15 @@ config MQ_IOSCHED_KYBER
 
 config MQ_IOSCHED_ADIOS
 	tristate "Adaptive Deadline I/O scheduler"
+	default y
 	help
-	  The Adaptive Deadline I/O Scheduler is a multi-queue I/O scheduler
-	  with learning-based adaptive latency control. Select the default separately.
+	  The Adaptive Deadline I/O Scheduler (ADIOS) predicts the device time
+	  of each request from completions and builds on it: it bounds what is
+	  in flight, shares the device between processes and cgroups by it,
+	  honours I/O priorities and the idle class, and keeps the device free
+	  for a reader about to issue its next read rather than handing it a
+	  write. It aims at low worst-case read latency without giving up
+	  throughput, on anything from USB disks to NVMe.
 
 config MQ_IOSCHED_DEFAULT_ADIOS
 	bool "Enable ADIOS I/O scheduler as default MQ I/O scheduler"
