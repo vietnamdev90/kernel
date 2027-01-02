@@ -14,6 +14,13 @@ The ARM64 GKI source no longer includes KernelSU or SUSFS. The release notes
 below describe previously built images. Their device test results apply only
 to those images.
 
+The current source includes BORE 7.1.0r2, USB Arsenal's DVD/ISO gadget
+support, and NoMount v2.4.1, integrated from the KRILIKD build inputs and
+enabled in the ARM64 GKI configuration. NoMount's userspace companion must
+be installed separately to configure redirection rules. See the
+[integration and validation record](docs/validation/bore-usb-nomount-integration.md)
+for pinned sources, local adaptations and validation limits.
+
 ## Previous release: Linux 6.12.117 (boot.img only)
 
 This release includes the Linux stable .116 to .117 interval: 1,525 individual imports,

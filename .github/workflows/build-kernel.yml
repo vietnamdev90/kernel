@@ -70,13 +70,17 @@ jobs:
                         NETFILTER_XT_TARGET_CHECKSUM NF_NAT IP_NF_NAT IP6_NF_NAT \
                         NTFS3_FS CIFS SMB_SERVER NFS_FS NFSD NETFS_SUPPORT CGROUP_BPF \
                         TCP_CONG_BBR TCP_CONG_BBR3 DEFAULT_BBR3 \
-                        MQ_IOSCHED_ADIOS MQ_IOSCHED_DEFAULT_ADIOS NET_SCH_FQ; do
+                        MQ_IOSCHED_ADIOS MQ_IOSCHED_DEFAULT_ADIOS NET_SCH_FQ \
+                        SCHED_BORE NOMOUNT KEYS USB_CONFIGFS \
+                        USB_CONFIGFS_MASS_STORAGE USB_CONFIGFS_F_HID \
+                        USB_CONFIGFS_NCM IP_NF_TARGET_MASQUERADE; do
             grep -qx "CONFIG_${option}=y" dist/kernel.config || {
               echo "::error::CONFIG_${option} is missing from the kernel image"
               exit 1
             }
           done
           grep -qx 'CONFIG_DEFAULT_TCP_CONG="bbr3"' dist/kernel.config
+          grep -qx 'CONFIG_MIN_BASE_SLICE_NS=2000000' dist/kernel.config
           if [[ "$STOCK_LAYOUT" == true ]]; then
             grep -qx '# CONFIG_CGROUP_DEVICE is not set' dist/kernel.config
           else
